@@ -113,6 +113,8 @@ When `PI_SUBAGENT_LAYOUT` is set to a split layout and a subagent targets a diff
 
 Subagent tabs and panes are created without stealing keyboard focus. Launch commands target child panes by explicit ID, so focus and command delivery are independent. Note: the `interactive` option controls parent status notifications, not terminal focus.
 
+Herdr TUI sets `PI_HERDR_SUBAGENT=1` before the shell starts in a subagent tab or split, regardless of which CLI runs there. Older versions such as v0.6.10 launch without the marker. Use it as a startup hint only. Any process can set it, and it does not remove inherited credentials.
+
 ## What's Included
 
 ### Extensions
@@ -242,7 +244,8 @@ cp config.json.example config.json
     "allowOutsideHerdr": false
   },
   "behavior": {
-    "closeOnDone": true
+    "closeOnDone": true,
+    "separateChildSessions": false
   }
 }
 ```
@@ -266,6 +269,8 @@ The copyable example is model-neutral, so it works without requiring credentials
 `environment.allowOutsideHerdr` permits orchestration outside the selected host and defaults to `false`. For TUI, the `herdr` CLI and `herdr workspace list` must respond. Tabs use the first workspace when the current pane cannot be resolved. Splits fall back to a new tab without a parent pane. For core, choose `PI_SUBAGENT_BACKEND=herdr-core`; the extension requires `hc` or `herdr-core` and a reachable core server. An override does not bypass this permission.
 
 `behavior.closeOnDone` sets the default for what happens to a subagent's pane after its result is delivered. `true` closes the pane as before. `false` leaves the pane and its pi session open so you can continue the conversation in place. A subagent can override the default per call with `subagent_done({ close: false })` or `subagent_done({ close: true })`. The parent is told the pane stayed open so it can send a follow-up there instead of calling `subagent_resume`.
+
+`behavior.separateChildSessions` defaults to `false`. Set it to `true` to save new Pi child sessions in `subagents/` inside the workspace's Pi session directory. This keeps standalone, lineage-only, and forked child sessions out of Pi's default resume picker. Existing session files stay where they are.
 
 `config.json` is gitignored so local overrides don't get committed.
 
@@ -295,7 +300,7 @@ subagent({ name: "Worker: Auth", agent: "worker", cwd: ".worktrees/feat-auth", w
 
 | Parameter              | Type    | Default        | Description                                                                                       |
 | ---------------------- | ------- | -------------- | ------------------------------------------------------------------------------------------------- |
-| `name`                 | string  | required       | Display name (shown in widget and pane title)                                                     |
+| `name`                 | string  | required       | Display name for the widget and pane. Pi also saves the trimmed name in the session, with `subagent` as the fallback for blank names. |
 | `task`                 | string  | required       | Task prompt for the sub-agent                                                                     |
 | `agent`                | string  | —              | Load defaults from agent definition                                                               |
 | `fork`                 | boolean | `false`        | Force the full-context fork mode for this spawn, overriding any agent `session-mode` frontmatter  |
@@ -349,10 +354,14 @@ The `caller_ping` tool lets a subagent request help from its parent agent. When 
 
 **`subagent_resume` parameters:**
 - `sessionPath` (required): Path to the child session `.jsonl` file
-- `name` (optional): Display name for the resumed pane (defaults to `Resume`)
+- `name` (optional): Display name for the resumed pane (defaults to `Resume`). The saved session keeps its name.
 - `message` (optional): Follow-up prompt to send after resuming
 - `autoExit` (optional): Whether the resumed session should auto-exit after its next response. Defaults to `true` for autonomous follow-up work; set `false` when resuming for an interactive handoff.
 - `workspace` (optional): Herdr workspace ID, worktree path, branch name, or label to place the resumed tab in. When omitted, `subagent_resume` reads the original session's `cwd` from the session header (if the directory still exists) and routes the tab to that worktree's open Herdr workspace.
+
+Resume any Pi child session by its reported `.jsonl` path, including forked sessions and sessions saved under `subagents/`. Pass the path to `subagent_resume` or open it manually with `pi --session "/path/to/child.jsonl"`. The display name is stored in the transcript and the file has a generated name.
+
+`subagent_resume` restores the Pi child's original `tools` allowlist and its `spawning` and `deny-tools` restrictions, even if you rename the pane or edit the agent definition. If an older session lacks a complete policy, start a new helper with the intended restrictions. Opening the transcript manually with `pi --session` does not apply the saved subagent policy.
 
 **Interaction flow:**
 1. Child calls `caller_ping({ message: "Not sure which schema to use" })`

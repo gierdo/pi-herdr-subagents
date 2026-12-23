@@ -63,19 +63,24 @@ function parseHerdrJson(value: string): unknown {
 
 function extractHerdrPaneId(output: string, context: string): string {
   const parsed = parseHerdrJson(output);
-  const paneId = (parsed as { result?: { pane?: { pane_id?: unknown } } })?.result?.pane?.pane_id;
+  const paneId = (parsed as { result?: { pane?: { pane_id?: unknown } } })
+    ?.result?.pane?.pane_id;
   if (typeof paneId !== "string" || !paneId) {
-    throw new Error(`Unexpected herdr ${context} output: ${output.trim() || "(empty)"}`);
+    throw new Error(
+      `Unexpected herdr ${context} output: ${output.trim() || "(empty)"}`,
+    );
   }
   return paneId;
 }
 
 function extractHerdrRootPaneId(output: string, context: string): string {
   const parsed = parseHerdrJson(output);
-  const paneId = (parsed as { result?: { root_pane?: { pane_id?: unknown } } })?.result?.root_pane
-    ?.pane_id;
+  const paneId = (parsed as { result?: { root_pane?: { pane_id?: unknown } } })
+    ?.result?.root_pane?.pane_id;
   if (typeof paneId !== "string" || !paneId) {
-    throw new Error(`Unexpected herdr ${context} output: ${output.trim() || "(empty)"}`);
+    throw new Error(
+      `Unexpected herdr ${context} output: ${output.trim() || "(empty)"}`,
+    );
   }
   return paneId;
 }
@@ -96,12 +101,15 @@ type PaneIdentity = {
 };
 
 function parseCurrentPane(output: string): PaneIdentity {
-  const parsed = parseHerdrJson(output) as { result?: { pane?: Record<string, unknown> } } | null;
+  const parsed = parseHerdrJson(output) as {
+    result?: { pane?: Record<string, unknown> };
+  } | null;
   const pane = parsed?.result?.pane;
   return {
     pane_id: typeof pane?.pane_id === "string" ? pane.pane_id : undefined,
     tab_id: typeof pane?.tab_id === "string" ? pane.tab_id : undefined,
-    workspace_id: typeof pane?.workspace_id === "string" ? pane.workspace_id : undefined,
+    workspace_id:
+      typeof pane?.workspace_id === "string" ? pane.workspace_id : undefined,
   };
 }
 
@@ -185,7 +193,9 @@ function parseWorkspaceRecords(output: string): HerdrWorkspaceRecord[] {
   } | null;
   const workspaces = parsed?.result?.workspaces ?? parsed?.workspaces;
   if (!Array.isArray(workspaces)) return [];
-  return workspaces.filter((ws): ws is HerdrWorkspaceRecord => ws != null && typeof ws === "object");
+  return workspaces.filter(
+    (ws): ws is HerdrWorkspaceRecord => ws != null && typeof ws === "object",
+  );
 }
 
 function parseWorktreeListEntries(output: string): HerdrWorktreeListEntry[] {
@@ -195,27 +205,39 @@ function parseWorktreeListEntries(output: string): HerdrWorktreeListEntry[] {
   } | null;
   const worktrees = parsed?.result?.worktrees ?? parsed?.worktrees;
   if (!Array.isArray(worktrees)) return [];
-  return worktrees.filter((wt): wt is HerdrWorktreeListEntry => wt != null && typeof wt === "object");
+  return worktrees.filter(
+    (wt): wt is HerdrWorktreeListEntry => wt != null && typeof wt === "object",
+  );
 }
 
-function matchWorkspaceForCwd(workspacesOutput: string, cwd: string): string | null {
+function matchWorkspaceForCwd(
+  workspacesOutput: string,
+  cwd: string,
+): string | null {
   if (!cwd) return null;
   const normalizedCwd = normalizeFsPath(cwd);
   let bestWorkspaceId: string | null = null;
   let bestPathLength = -1;
 
   for (const ws of parseWorkspaceRecords(workspacesOutput)) {
-    const workspaceId = typeof ws.workspace_id === "string" && ws.workspace_id ? ws.workspace_id : null;
+    const workspaceId =
+      typeof ws.workspace_id === "string" && ws.workspace_id
+        ? ws.workspace_id
+        : null;
     if (!workspaceId) continue;
     const checkoutPath =
-      typeof ws.worktree?.checkout_path === "string" && ws.worktree.checkout_path
+      typeof ws.worktree?.checkout_path === "string" &&
+      ws.worktree.checkout_path
         ? ws.worktree.checkout_path
         : typeof ws.worktree?.repo_root === "string" && ws.worktree.repo_root
           ? ws.worktree.repo_root
           : null;
     if (!checkoutPath) continue;
     const normalizedRoot = normalizeFsPath(checkoutPath);
-    if (isPathInside(normalizedCwd, normalizedRoot) && normalizedRoot.length > bestPathLength) {
+    if (
+      isPathInside(normalizedCwd, normalizedRoot) &&
+      normalizedRoot.length > bestPathLength
+    ) {
       bestWorkspaceId = workspaceId;
       bestPathLength = normalizedRoot.length;
     }
@@ -224,7 +246,10 @@ function matchWorkspaceForCwd(workspacesOutput: string, cwd: string): string | n
   return bestWorkspaceId;
 }
 
-function matchOpenWorktreeForCwd(worktreesOutput: string, cwd: string): string | null {
+function matchOpenWorktreeForCwd(
+  worktreesOutput: string,
+  cwd: string,
+): string | null {
   if (!cwd) return null;
   const normalizedCwd = normalizeFsPath(cwd);
   let bestWorkspaceId: string | null = null;
@@ -235,10 +260,14 @@ function matchOpenWorktreeForCwd(worktreesOutput: string, cwd: string): string |
       typeof entry.open_workspace_id === "string" && entry.open_workspace_id
         ? entry.open_workspace_id
         : null;
-    const entryPath = typeof entry.path === "string" && entry.path ? entry.path : null;
+    const entryPath =
+      typeof entry.path === "string" && entry.path ? entry.path : null;
     if (!workspaceId || !entryPath) continue;
     const normalizedRoot = normalizeFsPath(entryPath);
-    if (isPathInside(normalizedCwd, normalizedRoot) && normalizedRoot.length > bestPathLength) {
+    if (
+      isPathInside(normalizedCwd, normalizedRoot) &&
+      normalizedRoot.length > bestPathLength
+    ) {
       bestWorkspaceId = workspaceId;
       bestPathLength = normalizedRoot.length;
     }
@@ -269,8 +298,12 @@ function matchExplicitWorkspace(
 
   const isPathLike = looksLikePathSelector(trimmed);
   const normalizedSelectorPath = normalizeFsPath(trimmed, baseCwd);
-  const workspaces = workspacesOutput ? parseWorkspaceRecords(workspacesOutput) : [];
-  const worktreeEntries = worktreesOutput ? parseWorktreeListEntries(worktreesOutput) : [];
+  const workspaces = workspacesOutput
+    ? parseWorkspaceRecords(workspacesOutput)
+    : [];
+  const worktreeEntries = worktreesOutput
+    ? parseWorktreeListEntries(worktreesOutput)
+    : [];
 
   for (const ws of workspaces) {
     if (typeof ws.workspace_id === "string" && ws.workspace_id === trimmed) {
@@ -279,10 +312,14 @@ function matchExplicitWorkspace(
   }
 
   for (const ws of workspaces) {
-    const workspaceId = typeof ws.workspace_id === "string" && ws.workspace_id ? ws.workspace_id : null;
+    const workspaceId =
+      typeof ws.workspace_id === "string" && ws.workspace_id
+        ? ws.workspace_id
+        : null;
     if (!workspaceId) continue;
     const checkoutPath =
-      typeof ws.worktree?.checkout_path === "string" && ws.worktree.checkout_path
+      typeof ws.worktree?.checkout_path === "string" &&
+      ws.worktree.checkout_path
         ? ws.worktree.checkout_path
         : typeof ws.worktree?.repo_root === "string" && ws.worktree.repo_root
           ? ws.worktree.repo_root
@@ -324,7 +361,8 @@ function matchExplicitWorkspace(
       typeof entry.open_workspace_id === "string" && entry.open_workspace_id
         ? entry.open_workspace_id
         : null;
-    const entryPath = typeof entry.path === "string" && entry.path ? entry.path : null;
+    const entryPath =
+      typeof entry.path === "string" && entry.path ? entry.path : null;
     if (!workspaceId || !entryPath) continue;
     if (normalizedSelectorPath === normalizeFsPath(entryPath)) {
       return workspaceId;
@@ -336,17 +374,24 @@ function matchExplicitWorkspace(
     let bestPathLength = -1;
 
     for (const ws of workspaces) {
-      const workspaceId = typeof ws.workspace_id === "string" && ws.workspace_id ? ws.workspace_id : null;
+      const workspaceId =
+        typeof ws.workspace_id === "string" && ws.workspace_id
+          ? ws.workspace_id
+          : null;
       if (!workspaceId) continue;
       const checkoutPath =
-        typeof ws.worktree?.checkout_path === "string" && ws.worktree.checkout_path
+        typeof ws.worktree?.checkout_path === "string" &&
+        ws.worktree.checkout_path
           ? ws.worktree.checkout_path
           : typeof ws.worktree?.repo_root === "string" && ws.worktree.repo_root
             ? ws.worktree.repo_root
             : null;
       if (!checkoutPath) continue;
       const normalizedRoot = normalizeFsPath(checkoutPath);
-      if (isPathInside(normalizedSelectorPath, normalizedRoot) && normalizedRoot.length > bestPathLength) {
+      if (
+        isPathInside(normalizedSelectorPath, normalizedRoot) &&
+        normalizedRoot.length > bestPathLength
+      ) {
         bestWorkspaceId = workspaceId;
         bestPathLength = normalizedRoot.length;
       }
@@ -357,10 +402,14 @@ function matchExplicitWorkspace(
         typeof entry.open_workspace_id === "string" && entry.open_workspace_id
           ? entry.open_workspace_id
           : null;
-      const entryPath = typeof entry.path === "string" && entry.path ? entry.path : null;
+      const entryPath =
+        typeof entry.path === "string" && entry.path ? entry.path : null;
       if (!workspaceId || !entryPath) continue;
       const normalizedRoot = normalizeFsPath(entryPath);
-      if (isPathInside(normalizedSelectorPath, normalizedRoot) && normalizedRoot.length > bestPathLength) {
+      if (
+        isPathInside(normalizedSelectorPath, normalizedRoot) &&
+        normalizedRoot.length > bestPathLength
+      ) {
         bestWorkspaceId = workspaceId;
         bestPathLength = normalizedRoot.length;
       }
@@ -377,10 +426,15 @@ export function getHerdrParentPaneId(): string | null {
 }
 
 export function getHerdrCallerWorkspaceId(): string | null {
-  return process.env.HERDR_WORKSPACE_ID || readCurrentPane().workspace_id || null;
+  return (
+    process.env.HERDR_WORKSPACE_ID || readCurrentPane().workspace_id || null
+  );
 }
 
-export function resolveHerdrWorkspaceId(options?: { cwd?: string; workspace?: string }): string {
+export function resolveHerdrWorkspaceId(options?: {
+  cwd?: string;
+  workspace?: string;
+}): string {
   let workspacesOutput: string | null | undefined;
   const getWorkspacesOutput = (): string | null => {
     if (workspacesOutput === undefined) {
@@ -391,19 +445,33 @@ export function resolveHerdrWorkspaceId(options?: { cwd?: string; workspace?: st
 
   if (options?.workspace?.trim()) {
     const wsOut = getWorkspacesOutput();
-    const fromWorkspaces = matchExplicitWorkspace(wsOut, null, options.workspace, options.cwd);
+    const fromWorkspaces = matchExplicitWorkspace(
+      wsOut,
+      null,
+      options.workspace,
+      options.cwd,
+    );
     if (fromWorkspaces) return fromWorkspaces;
     const worktreesOutput = listHerdrWorktrees(options.cwd);
-    const fromWorktrees = matchExplicitWorkspace(wsOut, worktreesOutput, options.workspace, options.cwd);
+    const fromWorktrees = matchExplicitWorkspace(
+      wsOut,
+      worktreesOutput,
+      options.workspace,
+      options.cwd,
+    );
     if (fromWorktrees) return fromWorktrees;
   }
 
   if (options?.cwd) {
     const wsOut = getWorkspacesOutput();
-    const fromWorkspaces = wsOut ? matchWorkspaceForCwd(wsOut, options.cwd) : null;
+    const fromWorkspaces = wsOut
+      ? matchWorkspaceForCwd(wsOut, options.cwd)
+      : null;
     if (fromWorkspaces) return fromWorkspaces;
     const worktreesOutput = listHerdrWorktrees(options.cwd);
-    const fromWorktrees = worktreesOutput ? matchOpenWorktreeForCwd(worktreesOutput, options.cwd) : null;
+    const fromWorktrees = worktreesOutput
+      ? matchOpenWorktreeForCwd(worktreesOutput, options.cwd)
+      : null;
     if (fromWorktrees) return fromWorktrees;
   }
 
@@ -412,10 +480,38 @@ export function resolveHerdrWorkspaceId(options?: { cwd?: string; workspace?: st
   const wsOut = getWorkspacesOutput();
   const fallback = wsOut === null ? null : parseFirstWorkspaceId(wsOut);
   if (fallback) return fallback;
-  throw new Error("Cannot resolve a herdr workspace from HERDR_WORKSPACE_ID, pane current, or workspace list.");
+  throw new Error(
+    "Cannot resolve a herdr workspace from HERDR_WORKSPACE_ID, pane current, or workspace list.",
+  );
 }
 
-function buildTabCreateArgs(name: string, cwd: string, workspaceId: string): string[] {
+const SUBAGENT_ENV_ARGS = ["--env", "PI_HERDR_SUBAGENT=1"];
+
+function herdrExecNewSurface(args: string[]): string {
+  try {
+    return execFileSync("herdr", args, { encoding: "utf8", stdio: "pipe" });
+  } catch (error) {
+    const failure = error as {
+      status?: number;
+      stdout?: string;
+      stderr?: string;
+    };
+    if (
+      failure.status !== 2 ||
+      failure.stdout !== "" ||
+      failure.stderr?.trim() !== "unknown option: --env"
+    ) {
+      throw error;
+    }
+    return herdrExec(args.slice(0, -SUBAGENT_ENV_ARGS.length));
+  }
+}
+
+function buildTabCreateArgs(
+  name: string,
+  cwd: string,
+  workspaceId: string,
+): string[] {
   return [
     "tab",
     "create",
@@ -426,11 +522,12 @@ function buildTabCreateArgs(name: string, cwd: string, workspaceId: string): str
     "--cwd",
     cwd,
     "--no-focus",
+    ...SUBAGENT_ENV_ARGS,
   ];
 }
 
-export function createHerdrSurface(name: string, cwd = process.cwd(), workspace?: string): string {
-  const workspaceId = resolveHerdrWorkspaceId({ cwd, workspace });
+export function createHerdrSurface(name: string, cwd = process.cwd()): string {
+  const workspaceId = resolveHerdrWorkspaceId();
   const output = herdrExec(buildTabCreateArgs(name, cwd, workspaceId));
   const paneId = extractHerdrRootPaneId(output, "tab create");
   try {
@@ -455,6 +552,7 @@ function buildPaneSplitArgs(
     "--no-focus",
     "--cwd",
     cwd,
+    ...SUBAGENT_ENV_ARGS,
   ];
 }
 
@@ -464,7 +562,9 @@ export function createHerdrSurfaceSplit(
   parentPaneId: string,
   cwd = process.cwd(),
 ): string {
-  const output = herdrExec(buildPaneSplitArgs(parentPaneId, direction, cwd));
+  const output = herdrExecNewSurface(
+    buildPaneSplitArgs(parentPaneId, direction, cwd),
+  );
   const paneId = extractHerdrPaneId(output, "pane split");
   try {
     herdrExec(["pane", "rename", paneId, name]);
@@ -477,41 +577,82 @@ export function createHerdrSurfaceSplit(
 export function readHerdrScreen(surface: string, lines = 50): string {
   // `visible` is reliable for freshly created panes where herdr's `recent`
   // scrollback may not be populated yet.
-  return herdrExec(["pane", "read", surface, "--source", "visible", "--lines", String(lines)]);
+  return herdrExec([
+    "pane",
+    "read",
+    surface,
+    "--source",
+    "visible",
+    "--lines",
+    String(lines),
+  ]);
 }
 
-export async function readHerdrScreenAsync(surface: string, lines = 50): Promise<string> {
-  return herdrExecAsync(["pane", "read", surface, "--source", "visible", "--lines", String(lines)]);
+export async function readHerdrScreenAsync(
+  surface: string,
+  lines = 50,
+): Promise<string> {
+  return herdrExecAsync([
+    "pane",
+    "read",
+    surface,
+    "--source",
+    "visible",
+    "--lines",
+    String(lines),
+  ]);
 }
 
 export type { PaneInspection, HerdrAgentStatus } from "./lifecycle.ts";
 
 type PaneInspectionResult =
-  | { kind: "present"; agent?: string; agentStatus: "idle" | "working" | "blocked" | "done" | "unknown" }
+  | {
+      kind: "present";
+      agent?: string;
+      agentStatus: "idle" | "working" | "blocked" | "done" | "unknown";
+    }
   | { kind: "missing"; error?: string }
   | { kind: "unavailable"; error: string };
 
-function parsePaneGetOutput(output: string, surface: string): PaneInspectionResult {
-  const parsed = parseHerdrJson(output) as
-    | { result?: { pane?: unknown }; error?: { code?: unknown; message?: unknown } }
-    | null;
+function parsePaneGetOutput(
+  output: string,
+  surface: string,
+): PaneInspectionResult {
+  const parsed = parseHerdrJson(output) as {
+    result?: { pane?: unknown };
+    error?: { code?: unknown; message?: unknown };
+  } | null;
   const errorObj = parsed?.error;
   if (errorObj?.code === "pane_not_found" || errorObj?.code === "not_found") {
-    return { kind: "missing", error: typeof errorObj.message === "string" ? errorObj.message : "pane not found" };
+    return {
+      kind: "missing",
+      error:
+        typeof errorObj.message === "string"
+          ? errorObj.message
+          : "pane not found",
+    };
   }
   const pane = parsed?.result?.pane;
-  if (!pane || typeof pane !== "object") return { kind: "unavailable", error: "pane get returned no pane record" };
-  const record = pane as { pane_id?: unknown; agent?: unknown; agent_status?: unknown };
-  if (record.pane_id !== surface) return { kind: "unavailable", error: "pane id mismatch" };
+  if (!pane || typeof pane !== "object")
+    return { kind: "unavailable", error: "pane get returned no pane record" };
+  const record = pane as {
+    pane_id?: unknown;
+    agent?: unknown;
+    agent_status?: unknown;
+  };
+  if (record.pane_id !== surface)
+    return { kind: "unavailable", error: "pane id mismatch" };
   const agent = typeof record.agent === "string" ? record.agent : undefined;
-  const rawStatus = typeof record.agent_status === "string" ? record.agent_status : "unknown";
-  const agentStatus = rawStatus === "idle" ||
-      rawStatus === "working" ||
-      rawStatus === "blocked" ||
-      rawStatus === "done" ||
-      rawStatus === "unknown"
-    ? rawStatus
-    : "unknown";
+  const rawStatus =
+    typeof record.agent_status === "string" ? record.agent_status : "unknown";
+  const agentStatus =
+    rawStatus === "idle" ||
+    rawStatus === "working" ||
+    rawStatus === "blocked" ||
+    rawStatus === "done" ||
+    rawStatus === "unknown"
+      ? rawStatus
+      : "unknown";
   return { kind: "present", ...(agent ? { agent } : {}), agentStatus };
 }
 
@@ -532,7 +673,9 @@ function parsePaneGetError(error: any): PaneInspectionResult {
       return { kind: "missing", error: raw.trim() };
     }
   }
-  const message = error?.message ? String(error.message) : "herdr pane get failed";
+  const message = error?.message
+    ? String(error.message)
+    : "herdr pane get failed";
   return { kind: "unavailable", error: message };
 }
 
@@ -542,9 +685,14 @@ function parsePaneGetError(error: any): PaneInspectionResult {
  * - missing: server responded, pane is gone
  * - unavailable: server command failed; caller should keep polling
  */
-export async function inspectHerdrPane(surface: string): Promise<PaneInspectionResult> {
+export async function inspectHerdrPane(
+  surface: string,
+): Promise<PaneInspectionResult> {
   try {
-    return parsePaneGetOutput(await herdrExecAsync(["pane", "get", surface]), surface);
+    return parsePaneGetOutput(
+      await herdrExecAsync(["pane", "get", surface]),
+      surface,
+    );
   } catch (error: any) {
     return parsePaneGetError(error);
   }
@@ -577,7 +725,8 @@ export function closeHerdrSurface(surface: string): void {
 
 export function renameHerdrTab(title: string): void {
   const tabId = process.env.HERDR_TAB_ID || readCurrentPane().tab_id;
-  if (!tabId) throw new Error("Cannot rename herdr tab: no current tab is available.");
+  if (!tabId)
+    throw new Error("Cannot rename herdr tab: no current tab is available.");
   herdrExec(["tab", "rename", tabId, title]);
 }
 
